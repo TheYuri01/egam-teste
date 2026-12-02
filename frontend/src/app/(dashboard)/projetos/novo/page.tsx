@@ -1,4 +1,4 @@
-import { ProjetoForm } from "@/components/projetos/ProjetoForm";
+import ProjetoForm from "@/components/projetos/ProjetoForm";
 
 export default function CriarProjetoPage() {
   return (
