@@ -51,7 +51,9 @@ export async function login(req: Request, res: Response) {
       nome: perfil?.nome ?? data.user.email ?? email,
     },
   });
+
 }
+
 
 // Devolve o usuário logado. Precisa do requireAuth antes na rota.
 export async function me(_req: Request, res: Response) {
