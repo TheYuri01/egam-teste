@@ -1,141 +1,226 @@
 'use client';
 
+import { useState, useEffect, useRef } from 'react';
 import type { Projeto, StatusProjeto } from '@/types/projeto';
-import { STATUS_LABEL } from '@/types/projeto';
 import styles from './ProjetoCard.module.css';
 
 interface ProjetoCardProps {
   projeto: Projeto;
   onVerDetalhes: (projeto: Projeto) => void;
   onEditar?: (projeto: Projeto) => void;
+  onMudarStatus?: (projeto: Projeto, novoStatus: StatusProjeto) => Promise<void> | void;
 }
 
-const COR_STATUS: Record<StatusProjeto, string> = {
-  rascunho: '#6c757d',
-  submetido: '#00c4cc',
-  em_analise: '#fccb62',
-  aprovado: '#11a286',
-  reprovado: '#ee5268',
-};
+const formatarMoeda = (valor: number) => 
+  new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(valor);
 
-function corDoStatus(status: string | null): string {
-  if (status === 'recebido') return COR_STATUS.submetido;
-  return COR_STATUS[status as StatusProjeto] ?? COR_STATUS.rascunho;
-}
+const STATUS_LISTA: { valor: StatusProjeto; label: string }[] = [
+  { valor: 'rascunho', label: 'Rascunho' },
+  { valor: 'submetido', label: 'Submetido' },
+  { valor: 'em_analise', label: 'Em análise' },
+  { valor: 'aprovado', label: 'Aprovado' },
+  { valor: 'reprovado', label: 'Reprovado' },
+];
 
-function formatarMoeda(valor: number | null): string {
-  if (valor === null) return '—';
-  return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-}
+export function ProjetoCard({ projeto, onVerDetalhes, onEditar, onMudarStatus }: ProjetoCardProps) {
+  const [menuAberto, setMenuAberto] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+  const [erroStatus, setErroStatus] = useState<string | null>(null);
+  
+  const containerRef = useRef<HTMLDivElement>(null);
+  const botaoRef = useRef<HTMLButtonElement>(null);
 
-export function ProjetoCard({ projeto, onVerDetalhes, onEditar }: ProjetoCardProps) {
-  const valorCaptado = Number(projeto.valor_solicitado) || 0;
-  const meta = Number(projeto.teto_captacao) || Number(projeto.valor_total) || 100000;
-  const porcentagem = Math.min((valorCaptado / meta) * 100, 100);
+  const valorArrecadado = Number(projeto.valor_solicitado) || 0;
+  const meta = Number(projeto.teto_captacao) || Number(projeto.valor_total) || 0;
+  const publico = projeto.pessoas_alcancadas_estimativa || projeto.vidas_impactadas || 0;
+  
+  const porcentagem = meta > 0 ? Math.min(100, (valorArrecadado / meta) * 100) : 0;
+  
+  const statusAtual = (projeto.status ?? 'rascunho') as StatusProjeto;
+  
+  const statusClass = {
+    aprovado: styles.statusAprovado,
+    em_analise: styles.statusEmAnalise,
+    rascunho: styles.statusRascunho,
+    reprovado: styles.statusReprovado,
+    submetido: styles.statusRascunho,
+  }[statusAtual] || styles.statusRascunho;
 
-  const statusAtual = projeto.status ?? 'rascunho';
-  const statusLabel = STATUS_LABEL[statusAtual as StatusProjeto] ?? statusAtual.replace(/_/g, ' ');
-  const cor = corDoStatus(statusAtual);
+  useEffect(() => {
+    function lidarComCliqueFora(event: MouseEvent) {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setMenuAberto(false);
+      }
+    }
+    if (menuAberto) {
+      document.addEventListener('mousedown', lidarComCliqueFora);
+    }
+    return () => document.removeEventListener('mousedown', lidarComCliqueFora);
+  }, [menuAberto]);
 
-  const estiloTag: React.CSSProperties = {
-    color: cor,
-    borderColor: cor,
-    backgroundColor: `${cor}1f`,
-  };
+  async function selecionarStatus(novoStatus: StatusProjeto) {
+    if (novoStatus === statusAtual) {
+      setMenuAberto(false);
+      botaoRef.current?.focus();
+      return;
+    }
+
+    setSalvando(true);
+    setErroStatus(null);
+    setMenuAberto(false);
+
+    try {
+      if (onMudarStatus) {
+        await onMudarStatus(projeto, novoStatus);
+      }
+    } catch {
+      setErroStatus('Falha ao alterar o status.');
+    } finally {
+      setSalvando(false);
+      botaoRef.current?.focus();
+    }
+  }
+
+  function lidarComTeclado(e: React.KeyboardEvent<HTMLButtonElement>) {
+    if (e.key === 'Escape' && menuAberto) {
+      setMenuAberto(false);
+      botaoRef.current?.focus();
+    }
+    if (e.key === 'ArrowDown' && !menuAberto) {
+      e.preventDefault();
+      setMenuAberto(true);
+      setTimeout(() => {
+        const primeiro = containerRef.current?.querySelector('[role="option"]') as HTMLElement;
+        primeiro?.focus();
+      }, 0);
+    }
+  }
+
+  function lidarComTecladoOpcao(e: React.KeyboardEvent<HTMLLIElement>, indiceAtual: number) {
+    const total = STATUS_LISTA.length;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      const proximo = (indiceAtual + 1) % total;
+      (containerRef.current?.querySelectorAll('[role="option"]')[proximo] as HTMLElement)?.focus();
+    }
+    if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      const anterior = (indiceAtual - 1 + total) % total;
+      (containerRef.current?.querySelectorAll('[role="option"]')[anterior] as HTMLElement)?.focus();
+    }
+    if (e.key === 'Escape') {
+      setMenuAberto(false);
+      botaoRef.current?.focus();
+    }
+  }
 
   return (
     <article className={styles.projectCard}>
-      <div
-        style={{
-          height: '100px',
-          backgroundColor: cor,
-          padding: '16px',
-          display: 'flex',
-          alignItems: 'flex-start',
-          justifyContent: 'space-between',
-        }}
-      >
-        <span
-          style={{
-            backgroundColor: 'rgba(0,0,0,0.55)',
-            color: '#ffffff',
-            border: `1px solid ${cor}`,
-            padding: '4px 12px',
-            borderRadius: '999px',
-            fontSize: '11px',
-            fontWeight: 700,
-            whiteSpace: 'nowrap',
-          }}
+      <header className={styles.header}>
+        <div className={styles.titleWrapper}>
+          <h3 className={styles.title}>{projeto.titulo}</h3>
+          <span className={styles.category}>{projeto.area_atuacao || 'Sem categoria'}</span>
+        </div>
+        
+        <div className={styles.headerActions}>
+          {onMudarStatus ? (
+            <div className={styles.statusContainer} ref={containerRef}>
+              <button
+                ref={botaoRef}
+                type="button"
+                className={`${styles.statusSelect} ${statusClass}`}
+                onClick={() => setMenuAberto(!menuAberto)}
+                onKeyDown={lidarComTeclado}
+                disabled={salvando}
+                aria-haspopup="listbox"
+                aria-expanded={menuAberto}
+                title="Alterar status de triagem"
+              >
+                {salvando ? 'Salvando...' : STATUS_LISTA.find(s => s.valor === statusAtual)?.label || statusAtual}
+                {!salvando && (
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M6 9l6 6 6-6"/>
+                  </svg>
+                )}
+              </button>
+
+              {menuAberto && (
+                <ul className={styles.statusDropdown} role="listbox">
+                  {STATUS_LISTA.map((opcao, index) => (
+                    <li
+                      key={opcao.valor}
+                      role="option"
+                      aria-selected={statusAtual === opcao.valor}
+                      tabIndex={-1}
+                      className={styles.statusOption}
+                      onClick={() => selecionarStatus(opcao.valor)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') selecionarStatus(opcao.valor);
+                        else lidarComTecladoOpcao(e, index);
+                      }}
+                    >
+                      {opcao.label}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {erroStatus && <span className={styles.statusErro}>{erroStatus}</span>}
+            </div>
+          ) : (
+            <span className={`${styles.statusSelect} ${statusClass}`}>
+              {STATUS_LISTA.find(s => s.valor === statusAtual)?.label || statusAtual}
+            </span>
+          )}
+
+          {onEditar && (
+            <button
+              type="button"
+              className={styles.btnEditIcon}
+              onClick={() => onEditar(projeto)}
+              title="Editar projeto"
+              aria-label="Editar projeto"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 20h9" />
+                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+              </svg>
+            </button>
+          )}
+        </div>
+      </header>
+
+      <p className={styles.metaInfo}>
+        {projeto.cidade || 'Cidade'}, {projeto.estado || 'UF'} 
+        {publico > 0 && ` · ${publico.toLocaleString('pt-BR')} pessoas`}
+      </p>
+
+      <section className={styles.progressSection}>
+        <div 
+          className={styles.progressBarWrapper}
+          role="progressbar" 
+          aria-valuenow={Math.round(porcentagem)} 
+          aria-valuemin={0} 
+          aria-valuemax={100}
+          aria-label={`${Math.round(porcentagem)}% da meta alcançada`}
         >
-          {statusLabel}
-        </span>
-
-        {onEditar && (
-          <button
-            type="button"
-            onClick={(e) => { e.stopPropagation(); onEditar(projeto); }}
-            title="Editar projeto"
-            style={{
-              width: '28px',
-              height: '28px',
-              borderRadius: '6px',
-              border: '1px solid rgba(255,255,255,0.3)',
-              background: 'rgba(0,0,0,0.3)',
-              color: '#ffffff',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-            }}
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 20h9" />
-              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
-            </svg>
-          </button>
-        )}
-      </div>
-
-      <div className={styles.cardBody}>
-        <div className={styles.tagsRow}>
-          <span className={styles.subTag} style={estiloTag}>
-            {projeto.area_atuacao || 'Categoria'}
-          </span>
-          <span className={styles.subTag} style={estiloTag}>
-            {projeto.protocolo || 'Protocolo'}
-          </span>
+          <div 
+            className={styles.progressBarFill} 
+            style={{ width: `${porcentagem}%` }} 
+          />
         </div>
-
-        <h3 className={styles.projectTitle}>{projeto.titulo}</h3>
-        <p className={styles.institution}>{projeto.razao_social ?? 'OSC não informada'}</p>
-
-        {projeto.classificacao_ranking !== null && projeto.classificacao_ranking !== undefined && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '14px', color: '#fccb62', marginTop: '4px' }}>
-            {Array.from({ length: 5 }).map((_, i) => (
-              <span key={i}>{i < (projeto.classificacao_ranking || 0) ? '★' : '☆'}</span>
-            ))}
-          </div>
-        )}
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '12px', color: '#adb5bd', marginTop: '4px' }}>
-          <span>📍 {projeto.cidade ?? 'Cidade'}, {projeto.estado ?? 'UF'}</span>
-          <span>👥 {projeto.vidas_impactadas ?? projeto.pessoas_alcancadas_estimativa ?? 0} Vidas</span>
+        <div className={styles.progressLabels}>
+          <span><strong>{formatarMoeda(valorArrecadado)}</strong> arrecadados</span>
+          <span>Meta: {formatarMoeda(meta)}</span>
         </div>
+      </section>
 
-        <div style={{ marginTop: 'auto', paddingTop: '16px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          <div style={{ width: '100%', height: '6px', backgroundColor: '#1a1d21', borderRadius: '999px', overflow: 'hidden' }}>
-            <div style={{ width: `${porcentagem}%`, height: '100%', backgroundColor: cor, borderRadius: '999px' }} />
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-            <span style={{ fontSize: '18px', fontWeight: 700, color: '#e6edf3' }}>{formatarMoeda(valorCaptado)}</span>
-            <span style={{ fontSize: '12px', color: '#adb5bd' }}>Meta: {formatarMoeda(meta)}</span>
-          </div>
-        </div>
-
-        <button onClick={() => onVerDetalhes(projeto)} className={styles.btnDetalhes}>
-          Ver Detalhes
-        </button>
-      </div>
+      <button 
+        type="button" 
+        className={styles.btnDetails}
+        onClick={() => onVerDetalhes(projeto)}
+      >
+        Ver detalhes
+      </button>
     </article>
   );
 }

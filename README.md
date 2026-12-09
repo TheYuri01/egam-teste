@@ -1,190 +1,97 @@
-# Sistema de Gestão e Triagem de Projetos (E-GAM Workflow)
+# E-GAM Workflow
 
-Sistema web desenvolvido como Projeto Integrador da UNISATC com o objetivo de centralizar, organizar e facilitar o processo de submissão, análise e avaliação de projetos sociais recebidos pelo Instituto Genésio Antônio Mendes (IGAM).
-
-> Projeto Integrador — Engenharia de Software, UNISATC (Centro Universitário SATC), 2026.
+Sistema de gestão de projetos sociais do Instituto Genésio Antônio Mendes (IGAM).
 
 ## Sobre o projeto
 
-O **E-GAM Workflow** permite que uma Organização da Sociedade Civil (OSC) envie uma proposta de projeto social por meio de um formulário público e intuitivo, anexando os documentos obrigatórios e recebendo um protocolo único para acompanhamento da submissão.
+O E-GAM Workflow é uma aplicação web para gerenciamento de projetos sociais. A plataforma permite que ONGs se cadastrem, submetam seus projetos e acompanhem o processo de análise. A equipe do IGAM (administradores) gerencia as ONGs, analisa os projetos, altera status e emite relatórios.
 
-A equipe administrativa do IGAM possui acesso a um ambiente restrito onde pode:
+## Perfis de acesso
 
-- Visualizar projetos submetidos;
-- Filtrar propostas por diferentes critérios (Lei de Incentivo, área, status e período);
-- Consultar os dados cadastrais das OSCs;
-- Visualizar documentos PDF diretamente pela plataforma;
-- Atualizar o status das propostas;
-- Registrar pareceres, observações e notas técnicas;
-- Classificar e ranquear projetos;
-- Definir o valor de aporte financeiro aprovado.
+- **Administrador (IGAM):** acesso total ao sistema, incluindo gestão de ONGs, análise de projetos e relatórios.
+- **ONG:** acesso restrito à área da organização, onde pode cadastrar e gerenciar seus próprios projetos.
 
-O projeto segue rigorosamente o manual de identidade visual e as diretrizes gráficas atualizadas do IGAM, adotando uma arquitetura web modular e enxuta, perfeitamente adequada ao escopo de um MVP acadêmico.
+## Fluxo de cadastro
 
-## Funcionalidades
-
-### Para OSCs
-
-- [x] Cadastro de ONG com validação de CNPJ e aprovação prévia do IGAM
-- [x] Acesso público ao formulário de submissão (sem exigência de cadastro prévio)
-- [x] Formulário estruturado em etapas orientadas
-- [x] Cadastro de informações da instituição
-- [x] Seleção da Lei de Incentivo e área de atuação
-- [x] Cadastro das informações técnicas e escopo do projeto
-- [x] Definição dos valores financeiros (total, solicitado e aprovado)
-- [x] Upload de documentos essenciais em PDF
-- [x] Validação dos campos obrigatórios e verificação de CNPJ válido
-- [x] Validação e controle do tamanho dos arquivos
-- [x] Revisão dos dados antes do envio final
-- [x] Geração de protocolo único de submissão
-
-### Para administradores do IGAM
-
-- [x] Autenticação segura por e-mail e senha
-- [x] Painel administrativo (Dashboard) de projetos
-- [x] Filtros dinâmicos por Lei de Incentivo, área, status e período
-- [x] Visualização detalhada dos projetos e dados das OSCs
-- [x] Leitura e consulta de documentos PDF anexados
-- [x] Atualização de status do fluxo de triagem
-- [x] Registro de pareceres e observações técnicas
-- [x] Classificação e ranqueamento das propostas
-- [x] Registro do valor de aporte financeiro concedido
+1. A ONG se cadastra pela página pública `/ong/cadastrar`.
+2. O cadastro entra com status **PENDENTE** e aguarda aprovação do IGAM.
+3. Um administrador acessa a tela de gestão de ONGs e aprova o cadastro.
+4. A ONG só consegue acessar o portal `/ong/projetos` após a aprovação.
 
 ## Tecnologias
 
-### Front-end
+- **Front-end:** Next.js (App Router), React, TypeScript, CSS Modules.
+- **Back-end:** Node.js, Express, TypeScript, Supabase (Auth, Database e Storage).
+- **Hospedagem:** Vercel.
 
-- **HTML / CSS**
-- **React**
-- **Next.js**
-- **Figma** (Prototipagem de UI/UX)
+## Estrutura do projeto
 
-O React é utilizado para a construção da interface por meio de componentes reutilizáveis, enquanto o Next.js fornece a estrutura da aplicação web e os recursos de rotas e páginas.
+O projeto é um monorepo com duas pastas principais:
 
-### Back-end
+- `backend/`: API REST em Express.
+- `frontend/`: aplicação Next.js.
 
-- **Node.js**
-- **TypeScript**
-- **Express**
-- Bibliotecas para manipulação e processamento de arquivos PDF
-
-O Node.js gerencia as requisições, a aplicação das regras de negócio, a autenticação e a comunicação com a base de dados, enquanto o Express estrutura a API RESTful e suas rotas.
-
-### Banco de dados
-
-- **PostgreSQL / Supabase**
-
-O PostgreSQL é utilizado para o armazenamento relacional dos dados da aplicação, garantindo integridade referencial, segurança e alto desempenho nas consultas e atualizações.
-
-## Arquitetura
-
-O sistema é estruturado de forma desacoplada em três camadas principais:
-
-```text
-┌─────────────────────────────┐
-│          Front-end          │
-│     React + Next.js         │
-└──────────────┬──────────────┘
-               │
-               │ HTTP / API REST
-               ▼
-┌─────────────────────────────┐
-│          Back-end           │
-│ Node.js + TypeScript        │
-│          + Express          │
-└──────────────┬──────────────┘
-               │
-               ▼
-┌─────────────────────────────┐
-│         PostgreSQL          │
-│      Banco Relacional       │
-└─────────────────────────────┘
-```
-
-Os documentos enviados pelas OSCs são processados no backend e associados aos respectivos registros de projetos, permitindo a consulta segura pela equipe administrativa do IGAM.
-
-## Fluxo do sistema
-
-```text
-OSC acessa formulário público (sem login)
- └─► Preenche dados da instituição e do projeto
-      └─► Anexa documentos obrigatórios em PDF
-           └─► Revisa informações e envia
-                └─► Recebe protocolo único de submissão
-                     └─► Equipe do IGAM acessa painel restrito (Login)
-                          └─► Analisa, filtra e gerencia o projeto
-                               └─► Registra parecer técnico e define aporte financeiro
-```
-
-## Requisitos principais
-
-### Requisitos de negócio
-
-- Centralizar o recebimento de projetos sociais do IGAM.
-- Disponibilizar submissão pública direta para as OSCs, sem barreiras de cadastro prévio.
-- Exigir enquadramento da proposta em Leis de Incentivo vigentes e áreas de atuação padronizadas.
-- Fornecer uma plataforma unificada de triagem para apoiar a comissão avaliadora.
-
-### Requisitos não funcionais
-
-- Interface limpa, responsiva e alinhada à nova identidade visual do IGAM;
-- Restrição rigorosa de acesso às telas administrativas por autenticação;
-- Limitação de tamanho para upload de anexos;
-- Integridade e rastreabilidade dos dados por meio de banco relacional;
-- Arquitetura modular e de fácil manutenção para o MVP.
-
-## Equipe
-
-| Integrante               | Responsabilidade           |
-| ------------------------ | -------------------------- |
-| Anthony Borges           | Back-end / Gestão de Custos|
-| Yuri Machado             | Banco de Dados / Back-end  |
-| Liander de Almeida Nunes | Scrum Master / Front-end   |
-| Kenzo Hara               | UI/UX / Front-end          |
-
-## Instalação e Execução
+## Instalação e execução
 
 ### Pré-requisitos
 
-Certifique-se de possuir instalado em sua máquina:
 - Node.js
 - npm ou yarn
-- PostgreSQL
-- Git
+- Conta no Supabase (para as credenciais)
 
-### Clone o repositório
+### Back-end
 
-```bash
-git clone https://github.com/Lian10der/Projeto-Integrador-EGAM-WORKFLOW.git
-
-cd Projeto-Integrador-EGAM-WORKFLOW
-```
-
-### Instale as dependências
-
-```bash
-npm install
-```
-
-### Variáveis de ambiente
-
-Crie um arquivo `.env` configurando as variáveis necessárias para a execução:
+1. Acesse a pasta: `cd backend`
+2. Instale as dependências: `npm install`
+3. Crie um arquivo `.env` em `backend/` com as variáveis:
 
 ```env
-SUPABASE_URL=
-SUPABASE_KEY=
-PORT=
+PORT=3000
+SUPABASE_URL=url_do_supabase
+SUPABASE_KEY=chave_do_supabase
+FRONTEND_ORIGIN=http://localhost:3001
 ```
 
-### Inicialização em ambiente de desenvolvimento
+4. Rode o projeto: `npm run dev`
 
-```bash
-npm run dev
+A API estará disponível em `http://localhost:3000`.
+
+### Front-end
+
+1. Acesse a pasta: `cd frontend`
+2. Instale as dependências: `npm install`
+3. Crie um arquivo `.env.local` em `frontend/` com:
+
+```env
+NEXT_PUBLIC_API_URL=http://localhost:3000
 ```
 
-## Status do Projeto
+4. Rode o projeto: `npm run dev`
 
-**Em desenvolvimento ativo** (Codificação e Infraestrutura do Sistema).
+O front-end estará disponível em `http://localhost:3001`.
 
-Projeto Integrador — Sistema Web de Gestão  
-UNISATC — 2026
+## Funcionalidades
+
+### Administrador
+
+- Login único em `/login`
+- Home (`/home`) com métricas gerais
+- Explorar projetos (`/projetos`) com filtros por status, área e lei de incentivo, e alteração de status em cada projeto
+- Detalhe do projeto com histórico, documentos e alteração de status
+- Gestão de ONGs (`/ongs`): aprovar, editar, redefinir senha e excluir
+- Gestão de usuários (`/usuarios`)
+- Emissão de relatórios em PDF
+
+### ONG
+
+- Cadastro público em `/ong/cadastrar` (sujeito a aprovação)
+- Login único em `/login`
+- Área da ONG em `/ong/projetos`, com listagem dos projetos próprios
+- Upload e gerenciamento de documentos em PDF
+
+## Equipe
+
+- **Liander:** Desenvolvedor Front-end
+- **Anthony:** Desenvolvedor Back-end
+- **Yuri:** Líder, Desenvolvedor Back-end e Banco de Dados 
+- **Kenzo:** Desenvolvedor Front-end e UI/UX Designer

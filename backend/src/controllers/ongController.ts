@@ -132,13 +132,63 @@ export async function criarOngComSenha(req: Request, res: Response) {
   }
 }
 
+export async function registrarOng(req: Request, res: Response) {
+  const nome = typeof req.body?.nome === 'string' ? req.body.nome.trim() : '';
+  const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+  const senha = typeof req.body?.senha === 'string' ? req.body.senha : '';
+  const cnpj = typeof req.body?.cnpj === 'string' ? somenteDigitos(req.body.cnpj) : '';
+
+  if (!nome || !email || !senha || !cnpj) {
+    return res.status(400).json({ error: 'Nome, e-mail, senha e CNPJ são obrigatórios.' });
+  }
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ error: 'Informe um e-mail válido.' });
+  }
+
+  if (senha.length < 6) {
+    return res.status(400).json({ error: 'A senha deve ter pelo menos 6 caracteres.' });
+  }
+
+  if (!cnpjValido(cnpj)) {
+    return res.status(400).json({ error: 'Informe um CNPJ válido.' });
+  }
+
+  const { error } = await supabase.auth.admin.createUser({
+    email,
+    password: senha,
+    email_confirm: true,
+    app_metadata: {
+      papel: 'ong',
+      cnpj: formatarCnpj(cnpj),
+      razao_social: nome,
+      status_aprovacao: 'PENDENTE',
+    },
+  });
+
+  if (error) return res.status(400).json({ error: error.message });
+
+  return res.status(201).json({
+    message: 'Cadastro realizado. Aguarde a aprovação do IGAM para acessar o sistema.',
+  });
+}
+
 export async function editarOng(req: Request, res: Response) {
   try {
     const email = String(req.params.email ?? '').trim().toLowerCase();
-    const { nome, cnpj, status } = req.body;
+    const { nome, cnpj, status, senha } = req.body;
 
     const conta = await buscarContaPorEmail(email);
     if (!conta) return res.status(404).json({ error: 'ONG não encontrada.' });
+
+    if (senha) {
+      const { error: errSenha } = await supabase.auth.admin.updateUserById(conta.id, {
+        password: senha,
+      });
+      if (errSenha) {
+        return res.status(400).json({ error: `Erro ao atualizar a senha: ${errSenha.message}` });
+      }
+    }
 
     const { error } = await supabase.auth.admin.updateUserById(conta.id, {
       app_metadata: {
@@ -199,45 +249,4 @@ export async function redefinirSenhaOng(req: Request, res: Response) {
   } catch {
     return res.status(500).json({ error: 'Erro ao redefinir senha.' });
   }
-}
-
-export async function registrarOng(req: Request, res: Response) {
-  const nome = typeof req.body?.nome === 'string' ? req.body.nome.trim() : '';
-  const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
-  const senha = typeof req.body?.senha === 'string' ? req.body.senha : '';
-  const cnpj = typeof req.body?.cnpj === 'string' ? somenteDigitos(req.body.cnpj) : '';
-
-  if (!nome || !email || !senha || !cnpj) {
-    return res.status(400).json({ error: 'Nome, e-mail, senha e CNPJ são obrigatórios.' });
-  }
-
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    return res.status(400).json({ error: 'Informe um e-mail válido.' });
-  }
-
-  if (senha.length < 6) {
-    return res.status(400).json({ error: 'A senha deve ter pelo menos 6 caracteres.' });
-  }
-
-  if (!cnpjValido(cnpj)) {
-    return res.status(400).json({ error: 'Informe um CNPJ válido.' });
-  }
-
-  const { error } = await supabase.auth.admin.createUser({
-    email,
-    password: senha,
-    email_confirm: true,
-    app_metadata: {
-      papel: 'ong',
-      cnpj: formatarCnpj(cnpj),
-      razao_social: nome,
-      status_aprovacao: 'PENDENTE',
-    },
-  });
-
-  if (error) return res.status(400).json({ error: error.message });
-
-  return res.status(201).json({
-    message: 'Cadastro realizado. Aguarde a aprovação do IGAM para acessar o sistema.',
-  });
 }

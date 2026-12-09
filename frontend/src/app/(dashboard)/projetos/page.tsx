@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, Suspense } from 'react';
+import { useEffect, useState, Suspense, useCallback } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -10,7 +10,7 @@ import { ProjetoCard } from '@/components/projetos/ProjetoCard';
 import { Modal } from '@/components/ui/Modal';
 import ProjetoForm from '@/components/projetos/ProjetoForm';
 import { ProjetoDetalhe } from '@/components/projetos/ProjetoDetalhe';
-import type { Projeto } from '@/types/projeto';
+import type { Projeto, StatusProjeto } from '@/types/projeto';
 import { API_URL } from '@/lib/sessao';
 
 function ProjetosContent() {
@@ -32,11 +32,15 @@ function ProjetosContent() {
 
   useEffect(() => {
     const token = localStorage.getItem('igam_token');
+    if (!token) {
+      router.push('/login');
+      return;
+    }
 
     fetch(`${API_URL}/projetos/leis-incentivo`, { headers: { Authorization: `Bearer ${token}` } })
       .then(async (res) => {
         if (!res.ok) {
-          const errData = await res.json();
+          const errData = await res.json().catch(() => ({}));
           throw new Error(errData.error || 'Erro ao buscar leis');
         }
         return res.json();
@@ -50,11 +54,8 @@ function ProjetosContent() {
         if (Array.isArray(data)) setCategorias(data);
         else setCategorias([]);
       })
-      .catch((err) => {
-        console.error('Erro ao buscar categorias:', err);
-        setCategorias([]);
-      });
-  }, []);
+      .catch(() => setCategorias([]));
+  }, [router]);
 
   useEffect(() => {
     if (searchParams.get('novo') === 'true') {
@@ -67,7 +68,7 @@ function ProjetosContent() {
     }
   }, [searchParams, router]);
 
-  const fetchProjetos = async () => {
+  const fetchProjetos = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -77,7 +78,6 @@ function ProjetosContent() {
       if (filtros.status !== 'todos') params.set('status', filtros.status);
       if (filtros.area.trim()) params.set('area', filtros.area.trim());
       if (filtros.leiId) params.set('lei_incentivo_id', filtros.leiId);
-      params.set('ordem', filtros.ordem);
 
       const response = await fetch(`${API_URL}/projetos?${params.toString()}`, {
         headers: { Authorization: `Bearer ${token}` },
@@ -105,12 +105,38 @@ function ProjetosContent() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [filtros, router, categorias.length]);
 
   useEffect(() => {
     const timer = setTimeout(fetchProjetos, 300);
     return () => clearTimeout(timer);
-  }, [filtros]);
+  }, [fetchProjetos]);
+
+  const handleMudarStatus = async (projeto: Projeto, novoStatus: StatusProjeto) => {
+    try {
+      const token = localStorage.getItem('igam_token');
+
+      const res = await fetch(`${API_URL}/projetos/${projeto.id}/status-livre`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ status: novoStatus }),
+      });
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || 'Erro ao atualizar o status.');
+      }
+
+      setProjetos((prev) =>
+        prev.map((p) => (p.id === projeto.id ? { ...p, status: novoStatus } : p))
+      );
+    } catch (err: any) {
+      throw new Error(err.message || 'Erro de conexão.');
+    }
+  };
 
   const excluirProjeto = async (projeto: Projeto) => {
     if (!confirm(`Tem certeza que deseja excluir o projeto "${projeto.titulo}"? Esta ação não pode ser desfeita.`)) {
@@ -125,86 +151,104 @@ function ProjetosContent() {
       });
 
       if (!res.ok) {
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         throw new Error(data.error || 'Erro ao excluir projeto.');
       }
 
-      alert('Projeto excluído com sucesso!');
+      setProjetos((prev) => prev.filter((p) => p.id !== projeto.id));
       setProjetoSelecionado(null);
-      fetchProjetos();
     } catch (err: any) {
       alert(err.message);
     }
   };
 
   return (
-    <PageContainer>
-      <PageHeader
-        title="Explorar Projetos"
-        description="Consulte os projetos submetidos e filtre por status, área e classificação."
-      />
-
-      {erroLeis && <p style={{ color: 'red', fontSize: '12px', marginBottom: '10px' }}>Erro nas leis: {erroLeis}</p>}
-
-      <div style={{ display: 'flex', gap: '32px', alignItems: 'flex-start', marginTop: '24px' }}>
-        <ProjetoFiltros
-          filtros={filtros}
-          onChange={setFiltros}
-          leis={leis}
-          categorias={categorias}
+    <div style={{ backgroundColor: '#E6ECF2', minHeight: '100vh' }}>
+      <PageContainer>
+        <PageHeader 
+          title="Explorar Projetos" 
+          actions={
+            <button onClick={() => setModalCriarAberto(true)} className="button button--cyan">
+              + Criar Projeto
+            </button>
+          }
         />
 
-        <PageContent>
-          {loading && <p className="empty-state">Carregando projetos...</p>}
-          {error && <p className="form-error">{error}</p>}
+        {erroLeis && (
+          <div className="form-error" style={{ marginBottom: '16px' }}>
+            Erro ao carregar as leis: {erroLeis}
+          </div>
+        )}
 
-          {!loading && !error && projetos.length === 0 && (
-            <p className="empty-state">Nenhum projeto encontrado com esses filtros.</p>
-          )}
-
-          {!loading && !error && projetos.length > 0 && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '24px', width: '100%' }}>
-              {projetos.map((projeto) => (
-                <ProjetoCard
-                  key={projeto.id}
-                  projeto={projeto}
-                  onVerDetalhes={setProjetoSelecionado}
-                  onEditar={setProjetoEditando}
-                />
-              ))}
-            </div>
-          )}
-        </PageContent>
-      </div>
-
-      <Modal isOpen={modalCriarAberto} onClose={() => setModalCriarAberto(false)} title="Cadastrar Novo Projeto" maxWidth="700px">
-        <ProjetoForm
-          onSuccess={() => { setModalCriarAberto(false); fetchProjetos(); }}
-          categorias={categorias}
-        />
-      </Modal>
-
-      <Modal isOpen={!!projetoEditando} onClose={() => setProjetoEditando(null)} title="Editar Projeto" maxWidth="700px">
-        {projetoEditando && (
-          <ProjetoForm
-            key={projetoEditando.id}
-            projeto={projetoEditando}
-            onSuccess={() => { setProjetoEditando(null); fetchProjetos(); }}
+        <div style={{ display: 'flex', gap: '32px', alignItems: 'flex-start', marginTop: '24px', width: '100%' }}>
+          <ProjetoFiltros
+            filtros={filtros}
+            onChange={setFiltros}
+            leis={leis}
             categorias={categorias}
           />
-        )}
-      </Modal>
 
-      <Modal isOpen={!!projetoSelecionado} onClose={() => setProjetoSelecionado(null)} title={projetoSelecionado?.titulo || 'Detalhes do Projeto'} maxWidth="800px">
-        {projetoSelecionado && (
-          <ProjetoDetalhe
-            projeto={projetoSelecionado}
-            leis={leis}
-            onExcluir={excluirProjeto}
+          <PageContent>
+            {loading && <p className="empty-state">Carregando projetos...</p>}
+            
+            {error && (
+              <div className="form-error" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span>{error}</span>
+                <button type="button" className="button button--secondary" onClick={fetchProjetos}>
+                  Tentar novamente
+                </button>
+              </div>
+            )}
+
+            {!loading && !error && projetos.length === 0 && (
+              <p className="empty-state">Nenhum projeto encontrado com esses filtros.</p>
+            )}
+
+            {!loading && !error && projetos.length > 0 && (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '24px', width: '100%' }}>
+                {projetos.map((projeto) => (
+                  <ProjetoCard
+                    key={projeto.id}
+                    projeto={projeto}
+                    onVerDetalhes={setProjetoSelecionado}
+                    onEditar={setProjetoEditando}
+                    onMudarStatus={handleMudarStatus}
+                  />
+                ))}
+              </div>
+            )}
+          </PageContent>
+        </div>
+
+        <Modal isOpen={modalCriarAberto} onClose={() => setModalCriarAberto(false)} title="Cadastrar Novo Projeto" maxWidth="700px">
+          <ProjetoForm
+            onSuccess={() => { setModalCriarAberto(false); fetchProjetos(); }}
+            categorias={categorias}
           />
-        )}
-      </Modal>
-    </PageContainer>
+        </Modal>
+
+        <Modal isOpen={!!projetoEditando} onClose={() => setProjetoEditando(null)} title="Editar Projeto" maxWidth="700px">
+          {projetoEditando && (
+            <ProjetoForm
+              key={projetoEditando.id}
+              projeto={projetoEditando}
+              onSuccess={() => { setProjetoEditando(null); fetchProjetos(); }}
+              categorias={categorias}
+            />
+          )}
+        </Modal>
+
+        <Modal isOpen={!!projetoSelecionado} onClose={() => setProjetoSelecionado(null)} title={projetoSelecionado?.titulo || 'Detalhes do Projeto'} maxWidth="800px">
+          {projetoSelecionado && (
+            <ProjetoDetalhe
+              projeto={projetoSelecionado}
+              leis={leis}
+              onExcluir={excluirProjeto}
+            />
+          )}
+        </Modal>
+      </PageContainer>
+    </div>
   );
 }
 

@@ -22,7 +22,6 @@ export function validarPdf(arquivo: File): string | null {
   return null;
 }
 
-// "base" é o caminho da API: '/projetos' (administrador) ou '/ong/projetos' (ONG).
 export async function enviarDocumento(projetoId: number, arquivo: File, base = '/projetos'): Promise<void> {
   const formData = new FormData();
   formData.append('arquivo', arquivo);
@@ -46,7 +45,6 @@ export async function listarDocumentosDoProjeto(projetoId: number, base = '/proj
   return res.json();
 }
 
-// Abre o PDF em nova aba. A aba é criada no clique, para o navegador não bloquear.
 export async function abrirDocumento(projetoId: number, documentoId: number, base = '/projetos'): Promise<void> {
   const janela = window.open('', '_blank');
 

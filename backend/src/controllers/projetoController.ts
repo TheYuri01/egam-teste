@@ -259,35 +259,6 @@ export async function listarLeis(req: Request, res: Response) {
   }
 }
 
-export async function atualizarStatusKanban(req: Request, res: Response) {
-  try {
-    const { id } = req.params;
-    const { status } = req.body;
-
-    if (!status) {
-      return res.status(400).json({ error: 'Status é obrigatório.' });
-    }
-
-    const statusValidos = ['rascunho', 'submetido', 'em_analise', 'aprovado', 'reprovado'];
-    if (!statusValidos.includes(status)) {
-      return res.status(400).json({ error: 'Status inválido.' });
-    }
-
-    const { data, error } = await supabase
-      .from('projetos')
-      .update({ status, data_atualizacao: new Date().toISOString() })
-      .eq('id', id)
-      .select()
-      .single();
-
-    if (error) return res.status(400).json({ error: error.message });
-
-    return res.json(data);
-  } catch {
-    return res.status(500).json({ error: 'Erro ao atualizar status.' });
-  }
-}
-
 export async function listarCategorias(req: Request, res: Response) {
   try {
     const { data, error } = await supabase
@@ -334,7 +305,6 @@ export async function excluirProjeto(req: Request, res: Response) {
       await supabase.storage.from('egam-documentos').remove(caminhos);
     }
 
-    // O histórico precisa ser removido antes do projeto para não violar a chave estrangeira.
     await supabase.from('historico_status').delete().eq('projeto_id', id);
 
     await supabase.from('documentos').delete().eq('projeto_id', id);
@@ -349,5 +319,34 @@ export async function excluirProjeto(req: Request, res: Response) {
     return res.status(204).send();
   } catch {
     return res.status(500).json({ error: 'Erro ao excluir projeto.' });
+  }
+}
+
+export async function atualizarStatusLivre(req: Request, res: Response) {
+  try {
+    const { id } = req.params;
+    const { status } = req.body;
+
+    if (!status) {
+      return res.status(400).json({ error: 'O status é obrigatório.' });
+    }
+
+    const statusValidos = ['rascunho', 'submetido', 'em_analise', 'aprovado', 'reprovado'];
+    if (!statusValidos.includes(status)) {
+      return res.status(400).json({ error: 'Status inválido.' });
+    }
+
+    const { data, error } = await supabase
+      .from('projetos')
+      .update({ status, data_atualizacao: new Date().toISOString() })
+      .eq('id', id)
+      .select()
+      .single();
+
+    if (error) return res.status(400).json({ error: error.message });
+
+    return res.json({ message: 'Status atualizado.', data });
+  } catch {
+    return res.status(500).json({ error: 'Erro ao atualizar status.' });
   }
 }

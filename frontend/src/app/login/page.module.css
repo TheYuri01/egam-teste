@@ -1,100 +1,120 @@
-.loginContainer {
+.container {
   display: flex;
   align-items: center;
   justify-content: center;
   min-height: 100vh;
-  background-color: #0e1116;
+  background-color: #E6ECF2; 
   padding: 24px;
 }
 
-.loginCard {
+.formCard {
   width: 100%;
   max-width: 420px;
-  background-color: #1c2128;
-  border: 1px solid #2d333b;
-  border-radius: 16px;
-  padding: 36px;
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  background-color: #FFFFFF; 
+  border: 1px solid #E5E7EB;
+  border-radius: 8px;
+  padding: 40px;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
 }
 
-.logoArea {
+.header {
   text-align: center;
+  margin-bottom: 32px;
 }
 
-.logoArea h1 {
-  font-size: 22px;
-  font-weight: 700;
-  color: #f0f6fc;
+.title {
+  font-size: 26px;
+  font-weight: 800;
+  color: #1F2937;
+  margin-bottom: 8px;
 }
 
-.logoArea p {
-  font-size: 13px;
-  color: #8b949e;
-  margin-top: 6px;
+.subtitle {
+  font-size: 14px;
+  color: #6B7280;
 }
 
 .form {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 20px;
 }
 
 .formGroup {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
-.formGroup label {
-  font-size: 12px;
+.label {
+  font-size: 13px;
   font-weight: 600;
-  color: #8b949e;
-  text-transform: uppercase;
+  color: #4B5563;
 }
 
 .input {
-  background-color: #12161c;
-  border: 1px solid #2d333b;
-  border-radius: 8px;
-  padding: 12px;
-  color: #f0f6fc;
-  font-size: 14px;
   width: 100%;
+  padding: 12px 14px;
+  background-color: #F8FAFC;
+  border: 1px solid #D1D5DB;
+  border-radius: 4px;
+  color: #1F2937;
+  font-size: 14px;
+  outline: none;
   transition: border-color 0.2s;
 }
 
 .input:focus {
-  border-color: #6e7681;
-  outline: none;
+  border-color: #00c4cc;
+  box-shadow: none;      
+  outline: none;        
 }
 
-.btnLogin {
-  background-color: #10ac84;
-  color: #fff;
+.passwordWrapper {
+  position: relative;
+}
+
+.btnShowPassword {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: transparent;
   border: none;
-  padding: 12px;
-  border-radius: 8px;
-  font-weight: bold;
-  font-size: 14px;
+  color: #6B7280;
   cursor: pointer;
-  transition: background 0.2s;
-  margin-top: 6px;
-  text-align: center;
+  font-size: 16px;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.btnLogin:hover {
-  background-color: #0e9370;
+.btnSubmit {
+  width: 100%;
+  padding: 14px;
+  background-color: #00A8B5;
+  color: #FFFFFF;
+  border: none;
+  border-radius: 4px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  margin-top: 8px;
+  letter-spacing: 0.5px;
+  transition: background-color 0.15s ease;
 }
 
-.errorBox {
-  background-color: rgba(243, 85, 103, 0.15);
-  border: 1px solid #f35567;
-  color: #f35567;
-  padding: 10px;
-  border-radius: 8px;
-  font-size: 13px;
+.btnSubmit:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.footer {
+  font-size: 12px;
+  color: #9CA3AF;
   text-align: center;
+  margin-top: 40px;
+  border-top: 1px solid #E5E7EB;
+  padding-top: 20px;
 }

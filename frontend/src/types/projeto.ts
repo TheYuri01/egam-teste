@@ -1,6 +1,3 @@
-// Tipos compartilhados entre as telas de projetos.
-// Centralizar aqui evita duplicacao e ajuda o TypeScript a validar props/eventos.
-
 export const STATUS_PROJETO = [
   'rascunho',
   'submetido',
@@ -11,8 +8,6 @@ export const STATUS_PROJETO = [
 
 export type StatusProjeto = (typeof STATUS_PROJETO)[number];
 
-// Espelha a tabela "projetos" do Supabase.
-// Os nomes dos campos são os mesmos do banco, sem conversão.
 export interface Projeto {
   id: number;
   protocolo: string | null;

@@ -5,6 +5,7 @@ import type { Projeto, StatusProjeto } from '@/types/projeto';
 import { STATUS_LABEL } from '@/types/projeto';
 import { abrirRelatorio } from '@/lib/relatorio';
 import { abrirDocumento, listarDocumentosDoProjeto, type Documento } from '@/lib/documentos';
+import styles from './ProjetoDetalhe.module.css';
 
 interface LeiResumo {
   id: number;
@@ -18,84 +19,82 @@ interface ProjetoDetalheProps {
   onExcluir?: (projeto: Projeto) => void;
 }
 
-function moeda(valor: number | null | undefined): string {
+function formatarMoeda(valor: number | null | undefined): string {
   if (valor === null || valor === undefined) return '—';
   return Number(valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
 
-function data(valor: string | null | undefined): string {
+function formatarData(valor: string | null | undefined): string {
   if (!valor) return '—';
-  const somenteData = /^(\d{4})-(\d{2})-(\d{2})$/.exec(valor);
-  if (somenteData) {
-    const [, ano, mes, dia] = somenteData;
+  const apenasData = /^(\d{4})-(\d{2})-(\d{2})$/.exec(valor);
+  if (apenasData) {
+    const [, ano, mes, dia] = apenasData;
     return `${dia}/${mes}/${ano}`;
   }
-  const d = new Date(valor);
-  return isNaN(d.getTime()) ? valor : d.toLocaleDateString('pt-BR');
+  const data = new Date(valor);
+  return isNaN(data.getTime()) ? valor : data.toLocaleDateString('pt-BR');
 }
 
-function texto(valor: string | number | null | undefined): string {
-  if (valor === null || valor === undefined || valor === '') return '—';
+function formatarTexto(valor: string | number | null | undefined): string {
+  if (valor === null || valor === undefined || valor === '') return 'Não informado';
   return String(valor);
-}
-
-function tamanho(bytes: number | null): string {
-  if (!bytes) return '';
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 export function ProjetoDetalhe({ projeto, leis = [], base = '/projetos', onExcluir }: ProjetoDetalheProps) {
   const [documentos, setDocumentos] = useState<Documento[]>([]);
+  const [loadingDocs, setLoadingDocs] = useState(true);
   const [erroDocs, setErroDocs] = useState<string | null>(null);
 
   useEffect(() => {
     let ativo = true;
+    setLoadingDocs(true);
+    setErroDocs(null);
+
     listarDocumentosDoProjeto(projeto.id, base)
       .then((docs) => {
         if (ativo) setDocumentos(docs);
       })
       .catch((err: Error) => {
         if (ativo) setErroDocs(err.message);
+      })
+      .finally(() => {
+        if (ativo) setLoadingDocs(false);
       });
-    return () => {
-      ativo = false;
-    };
+
+    return () => { ativo = false; };
   }, [projeto.id, base]);
 
   const statusLabel = STATUS_LABEL[projeto.status as StatusProjeto] ?? projeto.status ?? '—';
   const lei = leis.find((l) => l.id === projeto.lei_incentivo_id);
-  const leiTexto = lei
-    ? lei.nome
-    : projeto.lei_incentivo_id
-      ? `ID ${projeto.lei_incentivo_id}`
-      : '—';
+  const leiTexto = lei ? lei.nome : projeto.lei_incentivo_id ? `ID ${projeto.lei_incentivo_id}` : 'Não informada';
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
-        {onExcluir && base === '/projetos' && (
-          <button
-            type="button"
-            className="button button--secondary"
-            onClick={() => onExcluir(projeto)}
-            style={{ color: 'var(--danger)', borderColor: 'var(--danger)' }}
-          >
-            Excluir Projeto
-          </button>
-        )}
+    <div className={styles.detalheContainer}>
+      
+      <header className={styles.headerAcoes}>
+        <div>
+          {onExcluir && base === '/projetos' && (
+            <button
+              type="button"
+              className={styles.btnExcluir}
+              onClick={() => onExcluir(projeto)}
+            >
+              Excluir Projeto
+            </button>
+          )}
+        </div>
         <button type="button" className="button button--cyan" onClick={() => abrirRelatorio(projeto, leis)}>
           Gerar relatório (PDF)
         </button>
-      </div>
+      </header>
 
       <Secao titulo="1. Identificação">
         <Campo label="Status" valor={statusLabel} />
-        <Campo label="Protocolo" valor={texto(projeto.protocolo)} />
-        <Campo label="Área de atuação" valor={texto(projeto.area_atuacao)} />
+        <Campo label="Protocolo" valor={formatarTexto(projeto.protocolo)} />
+        <Campo label="Área de atuação" valor={formatarTexto(projeto.area_atuacao)} />
         <Campo label="Lei de incentivo" valor={leiTexto} />
         <Campo label="Ranking" valor={projeto.classificacao_ranking !== null ? `${projeto.classificacao_ranking}/5` : '—'} />
-        <Campo label="Tags" valor={texto(projeto.tags)} />
+        <Campo label="Tags" valor={formatarTexto(projeto.tags)} />
       </Secao>
 
       <Secao titulo="2. Descrição">
@@ -105,121 +104,107 @@ export function ProjetoDetalhe({ projeto, leis = [], base = '/projetos', onExclu
       </Secao>
 
       <Secao titulo="3. Organização (OSC)">
-        <Campo label="Razão social" valor={texto(projeto.razao_social)} />
-        <Campo label="CNPJ" valor={texto(projeto.cnpj)} />
-        <Campo label="Tipo de entidade" valor={texto(projeto.tipo_entidade)} />
-        <Campo label="Cidade / UF" valor={`${texto(projeto.cidade)} / ${texto(projeto.estado)}`} />
-        <Campo label="Responsável" valor={texto(projeto.nome_responsavel)} />
-        <Campo label="E-mail de contato" valor={texto(projeto.email_contato)} />
-        <Campo label="Telefone" valor={texto(projeto.telefone)} />
-        <Campo label="Site" valor={texto(projeto.site_url)} />
+        <Campo label="Razão social" valor={formatarTexto(projeto.razao_social)} />
+        <Campo label="CNPJ" valor={formatarTexto(projeto.cnpj)} />
+        <Campo label="Tipo de entidade" valor={formatarTexto(projeto.tipo_entidade)} />
+        <Campo label="Cidade / UF" valor={`${formatarTexto(projeto.cidade)} / ${formatarTexto(projeto.estado)}`} />
+        <Campo label="Responsável" valor={formatarTexto(projeto.nome_responsavel)} />
+        <Campo label="E-mail de contato" valor={formatarTexto(projeto.email_contato)} />
+        <Campo label="Telefone" valor={formatarTexto(projeto.telefone)} />
+        <Campo label="Site" valor={formatarTexto(projeto.site_url)} />
         <CampoLongo label="Sobre a instituição" valor={projeto.sobre_instituicao} />
       </Secao>
 
       <Secao titulo="4. Financeiro">
-        <Campo label="Valor total" valor={moeda(projeto.valor_total)} />
-        <Campo label="Valor solicitado" valor={moeda(projeto.valor_solicitado)} />
-        <Campo label="Valor aprovado" valor={moeda(projeto.valor_aprovado)} />
-        <Campo label="Teto de captação" valor={moeda(projeto.teto_captacao)} />
+        <Campo label="Valor total" valor={formatarMoeda(projeto.valor_total)} />
+        <Campo label="Valor solicitado" valor={formatarMoeda(projeto.valor_solicitado)} />
+        <Campo label="Valor aprovado" valor={formatarMoeda(projeto.valor_aprovado)} />
+        <Campo label="Teto de captação" valor={formatarMoeda(projeto.teto_captacao)} />
       </Secao>
 
       <Secao titulo="5. Impacto">
-        <Campo label="Vidas impactadas" valor={texto(projeto.vidas_impactadas ?? projeto.pessoas_alcancadas_estimativa)} />
-        <Campo label="Pessoas alcançadas (estimativa)" valor={texto(projeto.pessoas_alcancadas_estimativa)} />
-        <Campo label="Pessoas alcançadas (comprovadas)" valor={texto(projeto.pessoas_alcancadas_comprovadas)} />
+        <Campo label="Vidas impactadas" valor={formatarTexto(projeto.vidas_impactadas ?? projeto.pessoas_alcancadas_estimativa)} />
+        <Campo label="Pessoas alcançadas (estimativa)" valor={formatarTexto(projeto.pessoas_alcancadas_estimativa)} />
+        <Campo label="Pessoas alcançadas (comprovadas)" valor={formatarTexto(projeto.pessoas_alcancadas_comprovadas)} />
       </Secao>
 
       <Secao titulo="6. Avaliação">
-        <Campo label="Avaliador (ID)" valor={texto(projeto.avaliador_id)} />
+        <Campo label="Avaliador (ID)" valor={formatarTexto(projeto.avaliador_id)} />
         <CampoLongo label="Parecer técnico" valor={projeto.parecer_tecnico} />
       </Secao>
 
       <Secao titulo="7. Cronograma">
-        <Campo label="Submissão" valor={data(projeto.data_submissao)} />
-        <Campo label="Última atualização" valor={data(projeto.data_atualizacao)} />
-        <Campo label="Início da análise" valor={data(projeto.data_inicio_analise)} />
-        <Campo label="Fim da análise" valor={data(projeto.data_fim_analise)} />
-        <Campo label="Início da execução" valor={data(projeto.data_inicio_execucao)} />
-        <Campo label="Fim da execução" valor={data(projeto.data_fim_execucao)} />
+        <Campo label="Submissão" valor={formatarData(projeto.data_submissao)} />
+        <Campo label="Última atualização" valor={formatarData(projeto.data_atualizacao)} />
+        <Campo label="Início da análise" valor={formatarData(projeto.data_inicio_analise)} />
+        <Campo label="Fim da análise" valor={formatarData(projeto.data_fim_analise)} />
+        <Campo label="Início da execução" valor={formatarData(projeto.data_inicio_execucao)} />
+        <Campo label="Fim da execução" valor={formatarData(projeto.data_fim_execucao)} />
       </Secao>
 
-      <section>
-        <h3 style={tituloSecao}>8. Documentos</h3>
-
-        {erroDocs && <p className="form-error">{erroDocs}</p>}
-
-        {!erroDocs && documentos.length === 0 && (
-          <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>Nenhum documento anexado.</p>
+      <section className={styles.secao}>
+        <h3 className={styles.tituloSecao}>8. Documentos</h3>
+        
+        {loadingDocs && <p className={styles.aviso}>Carregando documentos...</p>}
+        {erroDocs && <p className={styles.erro}>{erroDocs}</p>}
+        
+        {!loadingDocs && !erroDocs && documentos.length === 0 && (
+          <p className={styles.aviso}>Nenhum documento anexado.</p>
         )}
-
-        {documentos.map((doc) => (
-          <div
-            key={doc.id}
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              gap: '12px',
-              padding: '10px 0',
-              borderBottom: '1px solid var(--border)',
-              fontSize: '13px',
-            }}
-          >
-            <span style={{ minWidth: 0, wordBreak: 'break-word' }}>
-              {doc.nome_original}
-              {doc.tamanho_bytes ? (
-                <span style={{ color: 'var(--text-muted)' }}> ({tamanho(doc.tamanho_bytes)})</span>
-              ) : null}
-            </span>
-            <button
-              type="button"
-              className="button button--secondary"
-              onClick={() =>
-                abrirDocumento(projeto.id, doc.id, base).catch((err: Error) => alert(err.message))
-              }
-            >
-              Abrir
-            </button>
+        
+        {!loadingDocs && !erroDocs && documentos.length > 0 && (
+          <div className={styles.docContainer}>
+            {documentos.map((doc) => (
+              <div key={doc.id} className={styles.docItem}>
+                <div className={styles.docInfo}>
+                  <span>{doc.nome_original}</span>
+                  {doc.tamanho_bytes ? (
+                    <span className={styles.docTamanho}>({Math.round(doc.tamanho_bytes / 1024)} KB)</span>
+                  ) : null}
+                </div>
+                <div className={styles.docAcoes}>
+                  <button
+                    type="button"
+                    className="button button--secondary"
+                    onClick={() => abrirDocumento(projeto.id, doc.id, base).catch((err: Error) => alert(err.message))}
+                  >
+                    Abrir
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
-        ))}
+        )}
       </section>
     </div>
   );
 }
 
-const tituloSecao: React.CSSProperties = {
-  fontSize: '14px',
-  color: 'var(--primary)',
-  borderBottom: '1px solid var(--border)',
-  paddingBottom: '8px',
-  marginBottom: '12px',
-};
-
 function Secao({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
-    <section>
-      <h3 style={tituloSecao}>{titulo}</h3>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', fontSize: '13px' }}>
+    <section className={styles.secao}>
+      <h3 className={styles.tituloSecao}>{titulo}</h3>
+      <dl className={styles.grid}>
         {children}
-      </div>
+      </dl>
     </section>
   );
 }
 
 function Campo({ label, valor }: { label: string; valor: string }) {
   return (
-    <div style={{ minWidth: 0, wordBreak: 'break-word' }}>
-      <span style={{ color: 'var(--text-muted)' }}>{label}: </span>
-      <span>{valor}</span>
+    <div className={styles.campo}>
+      <dt className={styles.label}>{label}</dt>
+      <dd className={styles.valor}>{valor}</dd>
     </div>
   );
 }
 
 function CampoLongo({ label, valor }: { label: string; valor: string | null }) {
   return (
-    <div style={{ gridColumn: '1 / -1', lineHeight: '1.6' }}>
-      <span style={{ color: 'var(--text-muted)' }}>{label}: </span>
-      <span>{texto(valor)}</span>
+    <div className={styles.campoLongo}>
+      <dt className={styles.label}>{label}</dt>
+      <dd className={styles.valor}>{formatarTexto(valor)}</dd>
     </div>
   );
 }

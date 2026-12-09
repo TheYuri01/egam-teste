@@ -20,7 +20,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="pt-BR" className={inter.variable}>
-      <body style={{ margin: 0, background: '#0d1117', color: '#f0f6fc' }}>
+      <body>
         <AppLayoutWrapper>{children}</AppLayoutWrapper>
       </body>
     </html>

@@ -2,7 +2,9 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { API_URL } from '@/lib/sessao';
+import styles from './page.module.css';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -24,165 +26,96 @@ export default function LoginPage() {
         body: JSON.stringify({ email, senha }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'E-mail ou senha inválidos.');
 
       localStorage.setItem('igam_token', data.token);
-      router.push('/home');
-    } catch (err: any) {
-      setErro(err.message);
+
+      if (data.usuario?.papel === 'ong') {
+        router.push('/ong/projetos');
+      } else {
+        router.push('/home');
+      }
+      
+    } catch (err) {
+      setErro(err instanceof Error ? err.message : 'Erro ao fazer login.');
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: '#1a1d21' }}>
+    <main className={styles.container}>
       
-      {/* Lado Esquerdo: Formulário */}
-      <div
-        style={{
-          flex: 1,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '48px',
-          backgroundColor: '#1a1d21',
-        }}
-      >
-        <div style={{ width: '100%', maxWidth: '380px' }}>
-          
-          <div style={{ marginBottom: '40px' }}>
-            <h1 style={{ fontSize: '32px', fontWeight: 800, color: '#e6edf3', lineHeight: 1.1, marginBottom: '12px' }}>
-              EGAM Workflow
-            </h1>
-            <p style={{ fontSize: '14px', color: '#adb5bd' }}>
-              Acesse o sistema de gestão de projetos do Instituto Genésio Antônio Mendes
-            </p>
+      <div className={styles.formCard}>
+        <header className={styles.header}>
+          <h1 className={styles.title}>EGAM Workflow</h1>
+          <p className={styles.subtitle}>
+            Acesse sua conta para gerenciar e acompanhar projetos.
+          </p>
+        </header>
+
+        {erro && (
+          <div className="form-error" role="alert" style={{ marginBottom: '16px' }}>
+            {erro}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className={styles.form}>
+          <div className={styles.formGroup}>
+            <label className={styles.label} htmlFor="email">E-mail</label>
+            <input
+              id="email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="seu@email.com"
+              required
+              disabled={loading}
+              className={styles.input}
+              autoComplete="email"
+            />
           </div>
 
-          {erro && <p className="form-error" style={{ marginBottom: '16px' }}>{erro}</p>}
-
-          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', color: '#adb5bd', marginBottom: '8px' }}>
-                E-mail do Administrador
-              </label>
+          <div className={styles.formGroup}>
+            <label className={styles.label} htmlFor="senha">Senha</label>
+            <div className={styles.passwordWrapper}>
               <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="seu@email.com"
+                id="senha"
+                type={mostrarSenha ? 'text' : 'password'}
+                value={senha}
+                onChange={(e) => setSenha(e.target.value)}
+                placeholder="••••••••••••"
                 required
-                style={{
-                  width: '100%',
-                  padding: '14px 16px',
-                  backgroundColor: '#212529',
-                  border: '1px solid #343a40',
-                  borderRadius: '4px',
-                  color: '#e6edf3',
-                  fontSize: '14px',
-                  outline: 'none',
-                }}
+                disabled={loading}
+                className={styles.input}
+                autoComplete="current-password"
               />
+              <button
+                type="button"
+                onClick={() => setMostrarSenha(!mostrarSenha)}
+                className={styles.btnShowPassword}
+                aria-label={mostrarSenha ? 'Ocultar senha' : 'Mostrar senha'}
+              >
+                {mostrarSenha ? '👁️' : '👁️‍🗨️'}
+              </button>
             </div>
+          </div>
 
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', color: '#adb5bd', marginBottom: '8px' }}>
-                Senha do Administrador
-              </label>
-              <div style={{ position: 'relative' }}>
-                <input
-                  type={mostrarSenha ? 'text' : 'password'}
-                  value={senha}
-                  onChange={(e) => setSenha(e.target.value)}
-                  placeholder="••••••••••••"
-                  required
-                  style={{
-                    width: '100%',
-                    padding: '14px 16px',
-                    backgroundColor: '#212529',
-                    border: '1px solid #343a40',
-                    borderRadius: '4px',
-                    color: '#e6edf3',
-                    fontSize: '14px',
-                    outline: 'none',
-                  }}
-                />
-                <button
-                  type="button"
-                  onClick={() => setMostrarSenha(!mostrarSenha)}
-                  style={{
-                    position: 'absolute',
-                    right: '16px',
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    background: 'transparent',
-                    border: 'none',
-                    color: '#adb5bd',
-                    cursor: 'pointer',
-                    fontSize: '16px',
-                    padding: '4px',
-                  }}
-                >
-                  {mostrarSenha ? '👁️' : '👁️‍🗨️'}
-                </button>
-              </div>
-            </div>
+          <button type="submit" disabled={loading} className={styles.btnSubmit}>
+            {loading ? 'ENTRANDO...' : 'ENTRAR'}
+          </button>
+        </form>
 
-            <button
-              type="submit"
-              disabled={loading}
-              style={{
-                width: '100%',
-                padding: '16px',
-                backgroundColor: '#00c4cc',
-                color: '#0e1116',
-                border: 'none',
-                borderRadius: '4px',
-                fontSize: '14px',
-                fontWeight: 700,
-                cursor: loading ? 'not-allowed' : 'pointer',
-                opacity: loading ? 0.7 : 1,
-                marginTop: '8px',
-                letterSpacing: '1px',
-              }}
-            >
-              {loading ? 'ENTRANDO...' : 'ENTRAR'}
-            </button>
-          </form>
-
-          <p style={{ fontSize: '11px', color: '#6c757d', textAlign: 'center', marginTop: '60px' }}>
-            Instituto Genésio Antônio Mendes 2026 © All rights reserved.
-          </p>
-        </div>
+        <p style={{ textAlign: 'center', fontSize: '14px', color: '#6B7280', marginTop: '24px' }}>
+          Ainda não tem acesso?{' '}
+          <Link href="/ong/cadastrar" style={{ color: '#00c4cc', fontWeight: 600 }}>
+            Cadastre sua ONG
+          </Link>
+        </p>
+        
       </div>
 
-      {/* Lado Direito: Painel Visual com a Logo */}
-      <div
-        style={{
-          flex: 1,
-          background: 'radial-gradient(circle at 50% 50%, #212529 0%, #1a1d21 100%)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          position: 'relative',
-          borderLeft: '1px solid #343a40',
-        }}
-      >
-        <img 
-          src="/logo-igam.png" 
-          alt="Instituto Genésio Antônio Mendes" 
-          style={{ 
-            width: '446px',
-            maxWidth: '80%',
-            height: 'auto',
-            objectFit: 'contain'
-          }} 
-        />
-      </div>
-
-    </div>
+    </main>
   );
 }

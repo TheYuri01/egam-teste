@@ -1,0 +1,64 @@
+.sidebar {
+  width: 280px;
+  min-width: 280px;
+  background-color: #FFFFFF;
+  border: 1px solid #E5E7EB;
+  border-radius: 6px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  position: relative; 
+}
+
+.title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-main);
+  margin: 0;
+}
+
+.fieldGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-main);
+}
+
+.input {
+  background-color: #E6ECF2;
+  border: 1px solid #D1D5DB;
+  border-radius: 4px;
+  padding: 10px 12px;
+  color: #1F2937;
+  font-size: 13px;
+  outline: none;
+  width: 100%;
+}
+
+.input:focus {
+  border-color: var(--accent-color);
+  outline: 2px solid var(--accent-hover-bg);
+}
+
+.btnLimpar {
+  margin-top: auto;
+  background-color: #F1F5F9;
+  border: 1px solid #D1D5DB;
+  color: #4B5563;
+  padding: 10px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.btnLimpar:hover {
+  background-color: var(--bg-page);
+}

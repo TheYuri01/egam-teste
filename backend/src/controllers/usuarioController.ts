@@ -102,14 +102,21 @@ export async function deletarUsuario(req: Request, res: Response) {
   const id = String(req.params.id);
 
   try {
-    const { data: usuarioExistente } = await supabase
+    const { data: usuarioExistente, error: buscaError } = await supabase
       .from('usuarios')
       .select('auth_id')
       .eq('id', id)
       .single();
 
-    if (usuarioExistente?.auth_id) {
-      await supabase.auth.admin.deleteUser(usuarioExistente.auth_id);
+    if (buscaError || !usuarioExistente) {
+      return res.status(404).json({ error: 'Usuário não encontrado.' });
+    }
+
+    if (usuarioExistente.auth_id) {
+      const { error: authError } = await supabase.auth.admin.deleteUser(usuarioExistente.auth_id);
+      if (authError) {
+        return res.status(400).json({ error: `Erro ao deletar usuário do Auth: ${authError.message}` });
+      }
     }
 
     const { error } = await supabase.from('usuarios').delete().eq('id', id);

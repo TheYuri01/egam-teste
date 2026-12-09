@@ -6,8 +6,8 @@ import {
   buscarProjetoPorId,
   criarProjeto,
   atualizarStatusHistorico,
-  atualizarStatusKanban,
-  excluirProjeto 
+  excluirProjeto,
+  atualizarStatusLivre 
 } from '../controllers/projetoController.js';
 import { atualizarProjeto } from '../controllers/projetoEdicaoController.js';
 import {
@@ -35,7 +35,6 @@ router.use(requireAdmin);
 
 router.get('/', listarProjetos);
 router.post('/', criarProjeto);
-router.patch('/:id/kanban-status', atualizarStatusKanban);
 router.get('/:id', buscarProjetoPorId);
 
 router.patch('/:id/status', atualizarStatusHistorico);
@@ -43,6 +42,8 @@ router.patch('/status', atualizarStatusHistorico);
 
 // Edição (vem depois de /status)
 router.patch('/:id', atualizarProjeto);
+
+router.patch('/:id/status-livre', atualizarStatusLivre);
 
 router.get('/:id/documentos', listarDocumentos);
 router.post('/:id/documentos', uploadPdf, adicionarDocumento);

@@ -6,7 +6,6 @@ interface LeiResumo {
   nome: string;
 }
 
-// Evita que textos do banco quebrem o HTML do relatório.
 function escapar(valor: unknown): string {
   if (valor === null || valor === undefined || valor === '') return '—';
   return String(valor)
@@ -22,7 +21,6 @@ function moeda(valor: number | null | undefined): string {
   return Number(valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
 
-// Datas do tipo "date" (AAAA-MM-DD) são lidas como data local, sem voltar um dia.
 function data(valor: string | null | undefined): string {
   if (!valor) return '—';
   const somenteData = /^(\d{4})-(\d{2})-(\d{2})$/.exec(valor);
@@ -48,7 +46,6 @@ function secao(titulo: string, conteudo: string): string {
   </section>`;
 }
 
-// Na janela de impressão, escolha "Salvar como PDF".
 export function abrirRelatorio(projeto: Projeto, leis: LeiResumo[] = []): void {
   const janela = window.open('', '_blank');
   if (!janela) {
@@ -149,6 +146,5 @@ export function abrirRelatorio(projeto: Projeto, leis: LeiResumo[] = []): void {
   janela.document.close();
   janela.focus();
 
-  // Dá um instante para a página carregar antes de abrir a impressão.
   setTimeout(() => janela.print(), 400);
 }

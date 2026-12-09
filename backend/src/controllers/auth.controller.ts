@@ -49,11 +49,10 @@ export async function login(req: Request, res: Response) {
       id: perfil?.id ?? null,
       email: data.user.email ?? email,
       nome: perfil?.nome ?? data.user.email ?? email,
+      papel: metadata.papel === 'ong' ? 'ong' : 'admin',
     },
   });
-
 }
-
 
 // Devolve o usuário logado. Precisa do requireAuth antes na rota.
 export async function me(_req: Request, res: Response) {

@@ -1,137 +1,96 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { Home, Folder, Users, Shield, LayoutDashboard, LogOut, Menu } from 'lucide-react';
-import { sair } from '@/lib/sessao';
+import Image from 'next/image';
+import { usePathname, useRouter } from 'next/navigation';
+import { Home, FolderOpen, Shield, Users, LogOut } from 'lucide-react';
+import { buscarUsuarioAtual, sair, type UsuarioAtual } from '@/lib/sessao';
+import styles from './Sidebar.module.css';
 
-const MENU = [
-  { name: 'Home', href: '/home', icon: Home },
-  { name: 'Explorar Projetos', href: '/projetos', icon: Folder },
-  { name: 'ONGs', href: '/ongs', icon: Shield },
-  { name: 'Usuários', href: '/usuarios', icon: Users },
-  { name: 'KanBan', href: '/kanban', icon: LayoutDashboard },
-];
+function getInitials(nome: string): string {
+  const partes = nome.trim().split(' ').filter(Boolean);
+  if (partes.length >= 2) {
+    return `${partes[0][0]}${partes[1][0]}`.toUpperCase();
+  }
+  return nome.substring(0, 2).toUpperCase();
+}
 
 export function Sidebar() {
   const pathname = usePathname();
-  const [aberta, setAberta] = useState(true);
+  const router = useRouter();
+  const [usuario, setUsuario] = useState<UsuarioAtual | null>(null);
+
+  useEffect(() => {
+    buscarUsuarioAtual().then(setUsuario);
+  }, []);
+
+  function handleLogout() {
+    sair();
+    router.push('/login');
+  }
+
+  // A MÁGICA ESTÁ AQUI: Verifica se a rota começa com '/ong/'
+  // Assim, '/ongs' (admin) não é confundido com '/ong/projetos' (ong)
+  const isOng = pathname.startsWith('/ong/');
+
+  const adminLinks = [
+    { label: 'Home', href: '/home', icon: Home },
+    { label: 'Explorar Projetos', href: '/projetos', icon: FolderOpen },
+    { label: 'ONGs', href: '/ongs', icon: Shield },
+    { label: 'Usuários', href: '/usuarios', icon: Users },
+  ];
+
+  const ongLinks = [
+    { label: 'Meus Projetos', href: '/ong/projetos', icon: FolderOpen },
+  ];
+
+  const links = isOng ? ongLinks : adminLinks;
 
   return (
-    <aside
-      style={{
-        width: aberta ? '260px' : '72px',
-        minWidth: aberta ? '260px' : '72px',
-        background: '#1a1d21',
-        borderRight: '1px solid #343a40',
-        display: 'flex',
-        flexDirection: 'column',
-        padding: aberta ? '24px 16px' : '24px 8px',
-        height: '100%',
-        overflowY: 'auto',
-        boxSizing: 'border-box',
-        transition: 'width 0.2s ease, min-width 0.2s ease, padding 0.2s ease',
-        position: 'relative',
-      }}
-    >
-      <div
-        style={{
-          display: 'flex',
-          flexDirection: aberta ? 'row' : 'column',
-          alignItems: 'center',
-          justifyContent: aberta ? 'space-between' : 'center',
-          marginBottom: '32px',
-          gap: '8px',
-        }}
-      >
-        {aberta && (
-          <img 
-            src="/logo-igam.png" 
-            alt="Instituto Genésio Antônio Mendes" 
-            style={{ 
-              width: '100%',
-              maxWidth: '160px',
-              height: 'auto',
-              objectFit: 'contain'
-            }} 
-          />
-        )}
-
-        <button
-          onClick={() => setAberta(!aberta)}
-          style={{
-            background: 'transparent',
-            border: 'none',
-            color: '#adb5bd',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            flexShrink: 0,
-            padding: '4px',
-          }}
-        >
-          <Menu size={20} />
-        </button>
+    <aside className={styles.sidebar}>
+      <div className={styles.logoContainer}>
+        <Image 
+          src="/logo-igam.png" 
+          alt="Logo Instituto Genésio Antônio Mendes" 
+          width={446} 
+          height={155} 
+          className={styles.logo} 
+        />
       </div>
 
-      <nav style={{ display: 'flex', flexDirection: 'column', gap: '6px', flex: 1 }}>
-        {MENU.map((item) => {
-          const isActive = pathname === item.href;
-          const Icon = item.icon;
+      <div className={styles.userContainer}>
+        <div className={styles.avatar}>
+          {usuario ? getInitials(usuario.nome) : '--'}
+        </div>
+        <div className={styles.userInfo}>
+          <span className={styles.userName}>{usuario?.nome ?? 'Carregando...'}</span>
+          <span className={styles.userEmail}>{usuario?.email ?? ''}</span>
+        </div>
+      </div>
+
+      <nav className={styles.nav}>
+        {links.map((link) => {
+          const Icon = link.icon;
+          const isActive = pathname === link.href || (pathname.startsWith(link.href) && link.href !== '/');
           
           return (
             <Link
-              key={item.href}
-              href={item.href}
-              title={item.name}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: aberta ? 'flex-start' : 'center',
-                gap: '12px',
-                padding: aberta ? '10px 14px' : '10px 0',
-                borderRadius: '4px',
-                fontSize: aberta ? '14px' : '16px',
-                fontWeight: isActive ? 600 : 500,
-                color: isActive ? '#ffffff' : '#adb5bd',
-                background: isActive ? 'rgba(255, 255, 255, 0.05)' : 'transparent',
-                border: isActive ? '1px solid #495057' : '1px solid transparent',
-                textDecoration: 'none',
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-              }}
+              key={link.href}
+              href={link.href}
+              className={`${styles.navItem} ${isActive ? styles.navItemActive : ''}`}
             >
-              <Icon size={18} color={isActive ? '#ffffff' : '#adb5bd'} />
-              {aberta && <span>{item.name}</span>}
+              <Icon size={18} className={styles.navIcon} />
+              {link.label}
             </Link>
           );
         })}
       </nav>
 
-      <div style={{ borderTop: '1px solid #343a40', paddingTop: '16px' }}>
-        <button
-          onClick={sair}
-          title="Sair da conta"
-          style={{
-            background: 'transparent',
-            border: 'none',
-            color: '#ee5268',
-            fontSize: aberta ? '13px' : '16px',
-            fontWeight: 600,
-            cursor: 'pointer',
-            padding: aberta ? '8px 14px' : '8px 0',
-            width: '100%',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: aberta ? 'flex-start' : 'center',
-            gap: '12px',
-            borderRadius: '4px',
-          }}
-        >
-          <LogOut size={18} color="#ee5268" />
-          {aberta && <span>Sair da Conta</span>}
+      <div className={styles.footer}>
+        <button type="button" onClick={handleLogout} className={styles.logoutBtn}>
+          <LogOut size={18} />
+          Sair da Conta
         </button>
       </div>
     </aside>

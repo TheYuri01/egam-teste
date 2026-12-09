@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, type ReactNode } from 'react';
+import styles from './Modal.module.css';
 
 interface ModalProps {
   isOpen: boolean;
@@ -30,49 +31,31 @@ export function Modal({ isOpen, onClose, title, children, maxWidth = '500px' }: 
   if (!isOpen) return null;
 
   return (
-    <div
-      onClick={onClose}
-      style={{
-        position: 'fixed',
-        inset: 0,
-        backgroundColor: 'rgba(0,0,0,0.7)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 1000,
-      }}
-    >
+    <div className={styles.overlay} onClick={onClose}>
       <div
+        className={styles.content}
+        style={{ maxWidth }}
         onClick={(e) => e.stopPropagation()}
-        style={{
-          backgroundColor: 'var(--card)',
-          padding: '32px',
-          borderRadius: '16px',
-          width: '100%',
-          maxWidth: maxWidth,
-          border: '1px solid var(--border)',
-          maxHeight: '90vh',
-          overflowY: 'auto',
-        }}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="modal-title"
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
-          <h2 style={{ fontSize: '20px', fontWeight: 'bold', color: 'var(--foreground)' }}>
+        <header className={styles.header}>
+          <h2 id="modal-title" className={styles.title}>
             {title}
           </h2>
           <button
+            type="button"
+            className={styles.btnClose}
             onClick={onClose}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              color: 'var(--text-muted)',
-              fontSize: '20px',
-              cursor: 'pointer',
-            }}
+            aria-label="Fechar modal"
           >
             ✕
           </button>
+        </header>
+        <div className={styles.body}>
+          {children}
         </div>
-        {children}
       </div>
     </div>
   );

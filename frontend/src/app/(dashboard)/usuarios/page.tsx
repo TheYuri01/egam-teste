@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { PageContent } from '@/components/ui/PageContent';
+import { Modal } from '@/components/ui/Modal';
 import { API_URL } from '@/lib/sessao';
 
 type Usuario = {
@@ -15,205 +16,320 @@ type Usuario = {
   auth_id: string | null;
 };
 
+function formatarData(valor: string | null | undefined): string {
+  if (!valor) return '—';
+  const data = new Date(valor);
+  return Number.isNaN(data.getTime()) ? '—' : data.toLocaleDateString('pt-BR');
+}
+
 export default function UsuariosPage() {
   const [usuarios, setUsuarios] = useState<Usuario[]>([]);
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState('');
+
   const [modalAberto, setModalAberto] = useState(false);
   const [editando, setEditando] = useState<Usuario | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  const [erroForm, setErroForm] = useState('');
 
   const [nome, setNome] = useState('');
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   const [status, setStatus] = useState('ATIVO');
 
-  const token = typeof window !== 'undefined' ? localStorage.getItem('igam_token') : '';
+  function obterToken(): string {
+    if (typeof window === 'undefined') return '';
+    return localStorage.getItem('igam_token') ?? '';
+  }
 
-  const buscarUsuarios = async () => {
+  async function buscarUsuarios() {
+    setLoading(true);
+    setErro('');
     try {
-      setLoading(true);
       const res = await fetch(`${API_URL}/usuarios`, {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${obterToken()}` },
       });
-      if (!res.ok) throw new Error('Falha ao carregar usuários.');
-      const data = await res.json();
+      if (res.status === 401 || res.status === 403) {
+        localStorage.removeItem('igam_token');
+        window.location.href = '/login';
+        return;
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Não foi possível carregar os usuários.');
       setUsuarios(data);
-    } catch (err: any) {
-      setErro(err.message);
+    } catch (err) {
+      setErro(err instanceof Error ? err.message : 'Erro ao carregar os usuários.');
     } finally {
       setLoading(false);
     }
-  };
+  }
 
   useEffect(() => {
     buscarUsuarios();
   }, []);
 
-  const abrirModalNovo = () => {
+  function abrirModalNovo() {
     setEditando(null);
     setNome('');
     setEmail('');
     setSenha('');
     setStatus('ATIVO');
+    setErroForm('');
     setModalAberto(true);
-  };
+  }
 
-  const abrirModalEditar = (usuario: Usuario) => {
+  function abrirModalEditar(usuario: Usuario) {
     setEditando(usuario);
     setNome(usuario.nome);
     setEmail(usuario.email);
     setSenha('');
     setStatus(usuario.status);
+    setErroForm('');
     setModalAberto(true);
-  };
+  }
 
-  const salvarUsuario = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErro('');
+  async function salvarUsuario(evento: React.FormEvent) {
+    evento.preventDefault();
+    setErroForm('');
 
-    const payload: any = { nome, email, status };
-    if (senha) payload.senha = senha;
+    if (senha && senha.length < 6) {
+      setErroForm('A nova senha deve ter pelo menos 6 caracteres.');
+      return;
+    }
 
+    setSalvando(true);
     try {
-      const url = editando 
-        ? `${API_URL}/usuarios/${editando.id}` 
+      const url = editando
+        ? `${API_URL}/usuarios/${editando.id}`
         : `${API_URL}/usuarios`;
-      
+
       const method = editando ? 'PUT' : 'POST';
+
+      const payload: any = { nome, email, status };
+      if (senha) payload.senha = senha;
 
       const res = await fetch(url, {
         method,
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
+          Authorization: `Bearer ${obterToken()}`,
         },
         body: JSON.stringify(payload),
       });
 
-      const data = await res.json();
-
-      if (!res.ok) throw new Error(data.error || 'Erro ao salvar usuário.');
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Erro ao salvar o usuário.');
 
       setModalAberto(false);
       buscarUsuarios();
-    } catch (err: any) {
-      setErro(err.message);
+    } catch (err) {
+      setErroForm(err instanceof Error ? err.message : 'Erro ao salvar o usuário.');
+    } finally {
+      setSalvando(false);
     }
-  };
+  }
 
-  const deletarUsuario = async (id: number) => {
-    if (!confirm('Tem certeza que deseja excluir este usuário? O acesso dele ao sistema será removido.')) return;
-    
+  async function deletarUsuario(id: number) {
+    if (!confirm('Excluir este usuário? O acesso será removido definitivamente.')) return;
+
     try {
       const res = await fetch(`${API_URL}/usuarios/${id}`, {
         method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${obterToken()}` },
       });
-      if (!res.ok) throw new Error('Erro ao deletar.');
+      if (!res.ok) throw new Error('Erro ao excluir o usuário.');
       buscarUsuarios();
-    } catch (err: any) {
-      alert(err.message);
+    } catch (err) {
+      setErro(err instanceof Error ? err.message : 'Erro ao excluir o usuário.');
     }
+  }
+
+  const temaClaro = {
+    '--background': '#E6ECF2',
+    '--foreground': '#1F2937',
+    '--card': '#FFFFFF',
+    '--card-hover': '#F3F4F6',
+    '--border': '#E3E8EF',
+    '--text-muted': '#6B7280',
+    '--text-subtle': '#9CA3AF',
+  } as React.CSSProperties;
+
+  const inputStyle = {
+    backgroundColor: '#F8FAFC',
+    border: '1px solid #D1D5DB',
+    color: '#1F2937',
   };
 
   return (
-    <PageContainer>
-      <PageHeader
-        title="Gestão de Usuários"
-        description="Gerencie quem tem acesso ao sistema."
-        actions={
-          <button onClick={abrirModalNovo} className="button button--cyan">
-            + Novo Usuário
-          </button>
-        }
-      />
+    <div style={{ ...temaClaro, minHeight: '100vh', backgroundColor: 'var(--background)' }}>
+      <PageContainer>
+        <PageHeader
+          title="Gestão de Usuários"
+          actions={
+            <button onClick={abrirModalNovo} className="button button--cyan">
+              + Novo Usuário
+            </button>
+          }
+        />
 
-      <PageContent>
-        {erro && <div className="form-error">{erro}</div>}
+        <PageContent>
+          {erro && (
+            <div className="form-error" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+              <span>{erro}</span>
+              <button onClick={buscarUsuarios} className="button button--secondary" style={{ height: '32px' }}>
+                Tentar novamente
+              </button>
+            </div>
+          )}
 
-        {loading ? (
-          <p className="empty-state">Carregando usuários...</p>
-        ) : (
-          <div style={{ backgroundColor: 'var(--card)', borderRadius: '8px', border: '1px solid var(--border)', overflow: 'hidden' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
-              <thead>
-                <tr style={{ borderBottom: '1px solid var(--border)', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-                  <th style={{ padding: '16px' }}>ID</th>
-                  <th style={{ padding: '16px' }}>Nome</th>
-                  <th style={{ padding: '16px' }}>E-mail</th>
-                  <th style={{ padding: '16px' }}>Status</th>
-                  <th style={{ padding: '16px' }}>Criado em</th>
-                  <th style={{ padding: '16px', textAlign: 'right' }}>Ações</th>
-                </tr>
-              </thead>
-              <tbody>
-                {usuarios.map((user) => (
-                  <tr key={user.id} style={{ borderBottom: '1px solid var(--border)' }}>
-                    <td style={{ padding: '16px', color: 'var(--text-muted)' }}>{user.id}</td>
-                    <td style={{ padding: '16px', fontWeight: 'bold' }}>{user.nome}</td>
-                    <td style={{ padding: '16px' }}>{user.email}</td>
-                    <td style={{ padding: '16px' }}>
-                      <span style={{ 
-                        padding: '4px 10px', borderRadius: '12px', fontSize: '0.8rem', fontWeight: 600,
-                        backgroundColor: user.status === 'ATIVO' ? 'rgba(17, 162, 134, 0.2)' : 'rgba(238, 82, 104, 0.2)',
-                        color: user.status === 'ATIVO' ? 'var(--success)' : 'var(--danger)'
-                      }}>
-                        {user.status}
-                      </span>
-                    </td>
-                    <td style={{ padding: '16px', color: 'var(--text-muted)' }}>
-                      {new Date(user.data_criacao).toLocaleDateString('pt-BR')}
-                    </td>
-                    <td style={{ padding: '16px', textAlign: 'right' }}>
-                      <button onClick={() => abrirModalEditar(user)} style={{ marginRight: '16px', color: 'var(--primary)', background: 'none', border: 'none', cursor: 'pointer', fontWeight: 600 }}>Editar</button>
-                      <button onClick={() => deletarUsuario(user.id)} style={{ color: 'var(--danger)', background: 'none', border: 'none', cursor: 'pointer', fontWeight: 600 }}>Excluir</button>
-                    </td>
+          {loading && <p className="empty-state">Carregando usuários...</p>}
+
+          {!loading && !erro && usuarios.length === 0 && (
+            <p className="empty-state">Nenhum usuário cadastrado. Clique em "+ Novo Usuário" para começar.</p>
+          )}
+
+          {!loading && !erro && usuarios.length > 0 && (
+            <div className="table-container" style={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)' }}>
+              <table className="table-standard" style={{ backgroundColor: 'var(--card)' }}>
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Nome</th>
+                    <th>E-mail</th>
+                    <th>Status</th>
+                    <th>Criado em</th>
+                    <th style={{ textAlign: 'right' }}>Ações</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </PageContent>
+                </thead>
+                <tbody>
+                  {usuarios.map((user) => (
+                    <tr key={user.id}>
+                      <td style={{ color: 'var(--text-muted)' }}>{user.id}</td>
+                      <td style={{ fontWeight: 600, color: 'var(--foreground)' }}>{user.nome}</td>
+                      <td style={{ color: 'var(--foreground)' }}>{user.email}</td>
+                      <td>
+                        <span
+                          style={{
+                            padding: '4px 10px',
+                            borderRadius: '12px',
+                            fontSize: '0.8rem',
+                            fontWeight: 500,
+                            color: '#4B5563',
+                          }}
+                        >
+                          {user.status}
+                        </span>
+                      </td>
+                      <td style={{ color: 'var(--text-muted)' }}>{formatarData(user.data_criacao)}</td>
+                      <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                        <button
+                          onClick={() => abrirModalEditar(user)}
+                          style={{ padding: '6px 12px', borderRadius: '4px', background: 'transparent', color: '#2563EB', border: 'none', cursor: 'pointer', fontWeight: 500, marginRight: '4px' }}
+                          onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#EFF6FF'}
+                          onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                        >
+                          Editar
+                        </button>
 
-      {modalAberto && (
-        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-          <div style={{ backgroundColor: 'var(--card)', padding: '32px', borderRadius: '12px', width: '100%', maxWidth: '500px', border: '1px solid var(--border)' }}>
-            <h2 style={{ fontSize: '20px', marginBottom: '24px', fontWeight: 'bold', color: 'var(--foreground)' }}>
-              {editando ? 'Editar Usuário' : 'Novo Usuário'}
-            </h2>
-            
-            <form onSubmit={salvarUsuario} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '8px' }}>Nome Completo</label>
-                <input type="text" value={nome} onChange={e => setNome(e.target.value)} required />
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '8px' }}>E-mail</label>
-                <input type="email" value={email} onChange={e => setEmail(e.target.value)} required />
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '8px' }}>
-                  Senha {editando && '(Deixe em branco para não alterar)'}
-                </label>
-                <input type="password" value={senha} onChange={e => setSenha(e.target.value)} required={!editando} />
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '8px' }}>Status</label>
-                <select value={status} onChange={e => setStatus(e.target.value)}>
-                  <option value="ATIVO">ATIVO</option>
-                  <option value="INATIVO">INATIVO</option>
-                </select>
-              </div>
+                        <button
+                          onClick={() => deletarUsuario(user.id)}
+                          style={{ padding: '6px 12px', borderRadius: '4px', background: 'transparent', color: '#DC2626', border: 'none', cursor: 'pointer', fontWeight: 500 }}
+                          onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#FEF2F2'}
+                          onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                        >
+                          Excluir
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </PageContent>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '16px' }}>
-                <button type="button" onClick={() => setModalAberto(false)} className="button">Cancelar</button>
-                <button type="submit" className="button button--cyan">Salvar</button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-    </PageContainer>
+        <Modal
+          isOpen={modalAberto}
+          onClose={() => setModalAberto(false)}
+          title={editando ? 'Editar Usuário' : 'Novo Usuário'}
+          maxWidth="500px"
+        >
+          <form onSubmit={salvarUsuario} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            {erroForm && <div className="form-error">{erroForm}</div>}
+
+            <div className="form-group">
+              <label className="form-label" htmlFor="user-nome" style={{ color: 'var(--foreground)' }}>Nome completo</label>
+              <input
+                id="user-nome"
+                type="text"
+                value={nome}
+                onChange={(e) => setNome(e.target.value)}
+                required
+                disabled={salvando}
+                style={inputStyle}
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label" htmlFor="user-email" style={{ color: 'var(--foreground)' }}>E-mail</label>
+              <input
+                id="user-email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                disabled={salvando}
+                style={inputStyle}
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label" htmlFor="user-senha" style={{ color: 'var(--foreground)' }}>
+                {editando ? 'Nova senha (opcional)' : 'Senha inicial'}
+              </label>
+              <input
+                id="user-senha"
+                type="password"
+                value={senha}
+                onChange={(e) => setSenha(e.target.value)}
+                required={!editando}
+                minLength={6}
+                disabled={salvando}
+                placeholder={editando ? 'Deixe em branco para não alterar' : 'Mínimo de 6 caracteres'}
+                style={inputStyle}
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label" htmlFor="user-status" style={{ color: 'var(--foreground)' }}>Status</label>
+              <select
+                id="user-status"
+                value={status}
+                onChange={(e) => setStatus(e.target.value)}
+                disabled={salvando}
+                style={inputStyle}
+              >
+                <option value="ATIVO">ATIVO</option>
+                <option value="INATIVO">INATIVO</option>
+              </select>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
+              <button
+                type="button"
+                onClick={() => setModalAberto(false)}
+                className="button button--secondary"
+                disabled={salvando}
+              >
+                Cancelar
+              </button>
+              <button type="submit" className="button button--cyan" disabled={salvando}>
+                {salvando ? 'Salvando...' : 'Salvar'}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      </PageContainer>
+    </div>
   );
 }
